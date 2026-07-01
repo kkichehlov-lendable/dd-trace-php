@@ -1083,6 +1083,7 @@ TEST_INTEGRATIONS_83 := \
 	test_integrations_roadrunner \
 	test_integrations_sqlsrv \
 	test_integrations_swoole_5 \
+	test_integrations_openswoole \
 	test_opentracing_10
 
 TEST_WEB_83 := \
@@ -1144,6 +1145,7 @@ TEST_INTEGRATIONS_84 := \
 	test_integrations_roadrunner \
 	test_integrations_sqlsrv \
 	test_integrations_swoole_5 \
+	test_integrations_openswoole \
 	test_opentracing_10
 
 TEST_WEB_84 := \
@@ -1478,6 +1480,8 @@ test_integrations_sqlsrv: global_test_run_dependencies
 	$(eval TEST_EXTRA_INI=)
 test_integrations_swoole_5: global_test_run_dependencies
 	$(call run_tests_debug,--testsuite=swoole-test)
+test_integrations_openswoole: global_test_run_dependencies
+	$(call run_tests_debug,--testsuite=openswoole-test)
 test_web_apigw: global_test_run_dependencies tests/Frameworks/Laravel/Latest/composer.lock-php$(PHP_MAJOR_MINOR) tests/Frameworks/Laravel/Octane/Latest/composer.lock-php$(PHP_MAJOR_MINOR) tests/Frameworks/Roadrunner/Version_2/composer.lock-php$(PHP_MAJOR_MINOR)
 	$(call run_tests_debug,--testsuite=api-gateway-test)
 test_web_cakephp_28: global_test_run_dependencies tests/Frameworks/CakePHP/Version_2_8/composer.lock-php$(PHP_MAJOR_MINOR)

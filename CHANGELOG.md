@@ -1,6 +1,9 @@
 Changelog for older versions can be found in our [release page](https://github.com/DataDog/dd-trace-php/releases).
 
 ## Tracer
+### Added
+- The `swoole` integration now also instruments the `openswoole` extension (OpenSwoole >= 26.2)
+
 ### Fixed
 - Fix `SpanStack::$active` unset corruption #3962
 - Fix sandbox not saving/restoring `jit_trace_num` #3964

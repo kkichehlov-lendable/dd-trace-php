@@ -27,13 +27,13 @@ class SwooleIntegration extends Integration
         return false;
     }
 
-    public static function instrumentRequestStart(callable $callback, Server $server)
+    public static function instrumentRequestStart(callable $callback, $server)
     {
-        $scheme = $server->ssl ? 'https://' : 'http://';
+        $scheme = (\is_object($server) && !empty($server->ssl)) ? 'https://' : 'http://';
 
         \DDTrace\install_hook(
             $callback,
-            static function (HookData $hook) use ($server, $scheme) {
+            static function (HookData $hook) use ($scheme) {
                 $rootSpan = $hook->span(new SpanStack());
                 $rootSpan->name = "web.request";
                 $rootSpan->service = \ddtrace_config_app_name('swoole');
@@ -68,6 +68,7 @@ class SwooleIntegration extends Integration
                     $rootSpan->meta["http.useragent"] = $headers["user-agent"];
                 }
 
+                $postFields = null;
                 if (!empty(\dd_trace_env_config('DD_TRACE_HTTP_POST_DATA_PARAM_ALLOWED'))) {
                     $rawContent = $request->rawContent();
                     if ($rawContent) {
@@ -108,11 +109,18 @@ class SwooleIntegration extends Integration
         );
     }
 
-    public static function instrumentWorkerStart(callable $callback, Server $server)
+    public static function wrapRequestCallback(callable $callback): \Closure
+    {
+        return static function ($request, $response) use ($callback) {
+            return $callback($request, $response);
+        };
+    }
+
+    public static function instrumentWorkerStart(callable $callback, $server = null)
     {
         \DDTrace\install_hook(
             $callback,
-            static function (HookData $hook) use ($server) {
+            static function (HookData $hook) {
                 handle_fork();
             }
         );
@@ -120,7 +128,10 @@ class SwooleIntegration extends Integration
 
     public static function init(): int
     {
-        if (version_compare(swoole_version(), '5.0.2', '<')) {
+        if (\extension_loaded('openswoole') && version_compare(\OPENSWOOLE_VERSION, '26.2.0', '<')) {
+            return Integration::NOT_LOADED;
+        }
+        if (\extension_loaded('swoole') && version_compare(swoole_version(), '5.0.2', '<')) {
             return Integration::NOT_LOADED;
         }
 
@@ -136,27 +147,28 @@ class SwooleIntegration extends Integration
             }
         );
 
-        \DDTrace\hook_method(
-            'Swoole\Http\Server',
-            'on',
-            null,
-            static function ($server, $scope, $args, $retval) {
-                if ($retval === false) {
-                    return; // Callback wasn't set
+        \DDTrace\install_hook(
+            'Swoole\Http\Server::on',
+            static function (HookData $hook) {
+                $args = $hook->args;
+                if (\count($args) < 2 || !\is_string($args[0]) || !\is_callable($args[1])) {
+                    return;
                 }
 
-                list($eventName, $callback) = $args;
-
-                $eventName = strtolower($eventName);
+                $eventName = strtolower($args[0]);
+                $callback = $args[1];
                 switch ($eventName) {
                     case 'request':
+                        $server = isset($hook->instance) ? $hook->instance : null;
                         self::instrumentRequestStart($callback, $server);
+                        if (\extension_loaded('openswoole')) {
+                            $hook->overrideArguments([$args[0], self::wrapRequestCallback($callback)]);
+                        }
                         break;
                     case 'workerstart':
-                        self::instrumentWorkerStart($callback, $server);
+                        self::instrumentWorkerStart($callback, isset($hook->instance) ? $hook->instance : null);
                         break;
                 }
-
             }
         );
 

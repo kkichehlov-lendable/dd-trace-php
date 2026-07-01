@@ -196,6 +196,18 @@ else
     popd
   fi
 
+  if [[ $PHP_VERSION_ID -ge 83 && $PHP_VERSION_ID -lt 85 ]]; then
+    pushd /tmp
+    pecl download openswoole-26.2.0;
+    tar xzf openswoole-26.2.0.tgz
+    cd openswoole-26.2.0
+    phpize
+    ./configure --host=$HOST_ARCH-linux-gnu --enable-openssl
+    make -j "$MAKE_JOBS"
+    make install
+    popd
+  fi
+
   # ext-grpc is needed for google spanner
   if [[ $PHP_VERSION_ID -ge 80 && $PHP_VERSION_ID -lt 85 ]]; then
     pecl install grpc-1.78.0;
